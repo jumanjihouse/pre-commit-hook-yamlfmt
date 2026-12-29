@@ -2,6 +2,7 @@
 """Format YAML files."""
 
 import argparse
+import io
 import sys
 from ruamel.yaml import YAML  # pylint: disable=import-error
 
@@ -142,6 +143,8 @@ class Formatter:
         self.yaml = yaml
         self.path = kwargs.get("path", None)
         self.content = list({})
+        self.original_content = None
+        self.original_path = None
 
     def format(self, path=None):
         """Read file and write it out to same path."""
@@ -157,18 +160,25 @@ class Formatter:
         if not path:
             path = self.path
         try:
-            with open(path, "r", encoding='utf-8') as stream:
-                self.content = list(self.yaml.load_all(stream))
+            with open(path, "r", encoding='utf-8', newline='') as stream:
+                self.original_content = stream.read()
+                self.original_path = path
+                self.content = list(self.yaml.load_all(self.original_content))
         except IOError:
             self.fail(f"Unable to read {path}")
 
     def write_file(self, path=None):
-        """Write the file."""
+        """Write the file if its formatted content changed."""
         if not path:
             path = self.path
+        buffer = io.StringIO()
+        self.yaml.dump_all(self.content, buffer)
+        formatted = buffer.getvalue()
+        if path == self.original_path and formatted == self.original_content:
+            return
         try:
             with open(path, "w", encoding='utf-8') as stream:
-                self.yaml.dump_all(self.content, stream)
+                stream.write(formatted)
         except IOError:
             self.fail(f"Unable to write {path}")
 
