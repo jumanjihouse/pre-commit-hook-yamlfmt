@@ -2,6 +2,7 @@
 """Format YAML files."""
 
 import argparse
+import io
 import sys
 from ruamel.yaml import YAML  # pylint: disable=import-error
 
@@ -166,9 +167,17 @@ class Formatter:
         """Write the file."""
         if not path:
             path = self.path
+        buffer = io.StringIO()
+        self.yaml.dump_all(self.content, buffer)
+        # ruamel.yaml emits a trailing space for empty sequence items ("- ").
+        # Strip trailing whitespace for trailing-whitespace hooks (see #56).
+        lines = buffer.getvalue().splitlines()
+        formatted = "\n".join(line.rstrip(" \t") for line in lines)
+        if buffer.getvalue().endswith("\n"):
+            formatted += "\n"
         try:
             with open(path, "w", encoding='utf-8') as stream:
-                self.yaml.dump_all(self.content, stream)
+                stream.write(formatted)
         except IOError:
             self.fail(f"Unable to write {path}")
 
